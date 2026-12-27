@@ -1,6 +1,7 @@
 .tab-panel-container {
     display: flex;
     flex-direction: column;
+    margin-block: 1.25em;
     padding: 0;
     border: none;
     border-radius: 0;
@@ -33,11 +34,13 @@
 
 .tab-panel-container ul.tab-container {
     display: flex;
+    justify-content: space-between;
     list-style: none;
     margin: 0;
     padding: 0;
-    gap: 1.5em;
-    width: fit-content;
+    gap: 0.5em;
+    width: 100%;
+    min-width: fit-content;
 
     /* Fix overlapping CSS with other plugins */
     flex-direction: row;
@@ -47,18 +50,20 @@
 
 .tab-panel-container .tab {
     position: relative;
+    flex: 1 0 auto;
+    text-align: center;
     white-space: nowrap;
     margin-inline-start: 0;
-    padding: 0.5em 0.1em 0.65em;
+    padding: 0.6em 1.1em 0.7em;
     border: none;
     border-bottom: 2px solid transparent;
-    border-radius: 0;
+    border-radius: 6px 6px 0 0;
     background-color: transparent;
     color: var(--text-muted);
     font-size: var(--font-ui-small);
     font-weight: var(--font-medium);
     line-height: 1.4;
-    transition: color 0.15s ease, border-color 0.15s ease;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 
     p {
         margin: 0;
@@ -67,6 +72,7 @@
     &:hover {
         cursor: pointer;
         color: var(--text-normal);
+        background-color: var(--background-modifier-hover);
     }
 
     &.selected {
@@ -83,7 +89,7 @@
 
 .tab-panel-container .content-container {
     background-color: transparent;
-    padding: 1em 0 0;
+    padding: 1.25em 0.25em 0;
     border: none;
     border-radius: 0;
     box-shadow: none;
