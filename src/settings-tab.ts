@@ -210,7 +210,7 @@ export class TabPanelsTab extends PluginSettingTab {
                     .addButton(button => button
                         .setButtonText("Rebuild")
                         .setClass("mod-warning")
-                        .onClick(async (_) => {
+                        .onClick(async () => {
                             await rebuildVaultCache(this.plugin);
                         })
                     )
