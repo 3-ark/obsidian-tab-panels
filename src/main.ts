@@ -1,20 +1,22 @@
-import { CachedMetadata, Plugin, TFile } from 'obsidian';
+import { App, CachedMetadata, Plugin, TFile } from 'obsidian';
 import { DEFAULT_SETTINGS, TabPanelsSettings, TabPanelsTab } from './settings-tab';
 import { TabPanelsBuilder } from './tab-panels';
 import { updateCacheFromDb, updateCacheFromFile, updateCacheOnFileRename, updateCacheOnFileDelete } from './utility/cache';
 import * as localforage from 'localforage';
 
+interface AppWithId extends App {
+	appId?: string;
+}
+
+interface RawTabPanelsSettings extends Partial<TabPanelsSettings> {
+	hideNoTabWarning?: boolean;
+}
+
 export default class TabPanelsPlugin extends Plugin {
-	settings: TabPanelsSettings;
-	tabPanelBuilder: TabPanelsBuilder;
+	settings: TabPanelsSettings = DEFAULT_SETTINGS;
+	tabPanelBuilder!: TabPanelsBuilder;
 
-	isCacheLoaded: boolean;
-
-	// Event handlers
-	// Do this to unsubscribe the event when unloading plugin
-	onMetadataCacheChangedHandler = this.onMetadataCacheChanged.bind(this);
-	loadCacheFromDbHandler = this.loadCacheFromDb.bind(this);
-	// debug_outputMetadataCacheHandler = this.debug_outputMetadataCache.bind(this);
+	isCacheLoaded = false;
 
 	async onload() {
 		this.isCacheLoaded = false;
@@ -30,18 +32,27 @@ export default class TabPanelsPlugin extends Plugin {
 		if (this.settings.enableCaching) {
 			// AppId is a unique id for each vault. Undocumented but plugins like Dataview and OmniSearch use it as an identifier for the database, separating each vault.
 			// NOTE: It's only available on Desktop (Not sure)
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any --appId is undocumented Obsidian API
-			const id = (this.app as any).appId || "shared";
+			const id = (this.app as AppWithId).appId || "shared";
 			// Setup db
 			localforage.config({
 				name: `tab-panels/cache/${id}`
 			})
 
-			this.app.workspace.onLayoutReady(this.loadCacheFromDbHandler);
-			this.app.metadataCache.on("changed", this.onMetadataCacheChangedHandler);
+			this.app.workspace.onLayoutReady(() => {
+				void this.loadCacheFromDb();
+			});
+			this.registerEvent(
+				this.app.metadataCache.on("changed", (file, data, cache) => {
+					void this.onMetadataCacheChanged(file, data, cache);
+				})
+			);
 
-			this.app.vault.on("rename", updateCacheOnFileRename);
-			this.app.vault.on("delete", updateCacheOnFileDelete);
+			this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+				void updateCacheOnFileRename(file, oldPath);
+			}));
+			this.registerEvent(this.app.vault.on("delete", (file) => {
+				void updateCacheOnFileDelete(file);
+			}));
 			
 			// Debug caching 
 			// this.app.metadataCache.on("changed", this.debug_outputMetadataCacheHandler);
@@ -52,12 +63,12 @@ export default class TabPanelsPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		const rawSetting = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-		this.settings = rawSetting;
+		const rawSetting = (await this.loadData()) as RawTabPanelsSettings | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, rawSetting);
 		
 		// ===== Handle upgrading settings =====
 		// Switch hideNoTabWarning to showNoTabWarning to make it clearer. Changed in 1.1.0
-		if (rawSetting.hideNoTabWarning) {
+		if (rawSetting?.hideNoTabWarning) {
 			this.settings.showNoTabWarning = !rawSetting.hideNoTabWarning
 		}
 
@@ -66,14 +77,6 @@ export default class TabPanelsPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
-	}
-
-	onunload(): void {
-		this.app.metadataCache.off("changed", this.onMetadataCacheChangedHandler);
-		// this.app.metadataCache.off("changed", this.debug_outputMetadataCacheHandler);
-		
-		this.app.vault.off("rename", updateCacheOnFileRename);
-		this.app.vault.off("delete", updateCacheOnFileDelete);
 	}
 
 	async loadCacheFromDb() {

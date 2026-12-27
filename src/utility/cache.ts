@@ -8,7 +8,7 @@
 
 import * as localforage from "localforage";
 import { App, CachedMetadata, CacheItem, EmbedCache, FootnoteCache, HeadingCache, LinkCache, Loc, MetadataCache, Notice, Pos, ReferenceCache, SectionCache, TAbstractFile, TagCache, TFile } from "obsidian";
-import TabPanelsPlugin from "src/main";
+import TabPanelsPlugin from "../main";
 import { headingRegex, inlineFootnoteRegex } from "./constants";
 
 interface TabsCache {
@@ -55,9 +55,6 @@ export interface CacheData {
 // Update Obsidian's cache using data in db
 // Called onload
 export async function updateCacheFromDb(metadataCache: MetadataCache, app: App) {
-    console.log("Tab Panels: Loading cache from Database");
-    const loadCacheTimeLabel = "Tab Panels: Finished loading cache ins"
-    console.time(loadCacheTimeLabel);
     try {
         await localforage.iterate((pluginCache: CacheData, path: string) => {
             const cachedMetadata = metadataCache.getCache(path);
@@ -98,7 +95,6 @@ export async function updateCacheFromDb(metadataCache: MetadataCache, app: App) 
         console.error("Tab Panels: Error loading cache from db to cachedMetadata. \nERROR: ", error);
         return;
     }
-    console.timeEnd(loadCacheTimeLabel);
 }
 
 export async function updateCacheOnFileRename(file: TAbstractFile, oldPath: string) {
@@ -132,11 +128,9 @@ export async function updateCacheOnFileDelete(file: TAbstractFile) {
 // Go through the whole vault and rebuild the whole cache in the db.
 export async function rebuildVaultCache(plugin: TabPanelsPlugin) {
     new Notice("Tab Panels: Rebuilding cache...", 3000)
-    const timeBuildTimeString = "Tab Panels: Build time";
-    console.time(timeBuildTimeString)
     try {
         const app = plugin.app;
-        localforage.clear();
+        await localforage.clear();
 
         const files = plugin.app.vault.getMarkdownFiles();
         for (const file of files) {
@@ -146,18 +140,16 @@ export async function rebuildVaultCache(plugin: TabPanelsPlugin) {
                 console.error("Tab Panels: Error getting cache for file: " + file.path);
                 continue;
             }
-            updateCacheFromFile(plugin, file, markdown, cachedMetadata);
+            await updateCacheFromFile(plugin, file, markdown, cachedMetadata);
             
             // app.metadataCache.trigger("changed", app.vault.getFileByPath(file.path), markdown);
-            app.metadataCache.trigger("resolve", app.vault.getFileByPath(file.path));
+            app.metadataCache.trigger("resolve", file);
         }
     } catch (error) {
         console.error("Tab Panels: Error rebuilding vault cache.\nERROR: ", error);
-        new Notice("Tab Panels: Error rebuilding vault cache. Error:" + error)
-        console.timeEnd(timeBuildTimeString)
+        new Notice("Tab Panels: Error rebuilding vault cache. Error: " + (error instanceof Error ? error.message : String(error)))
         return;
     }
-    console.timeEnd(timeBuildTimeString)
     new Notice("Tab Panels: Finished building cache", 3000)
 }
 
@@ -384,12 +376,14 @@ function parseHeadingsByLine(markdown: string, lineNumber: number, offset: numbe
 
 // Syntax for tags: #tag
 function parseTagsByLine(markdown: string, lineNumber: number, offset: number, outPluginCacheData: CacheData)  {
-    const tagRegex = /(?<=^|\s)#[^\s~!@#$%^&*()+={}|:;"'<>?`[\]\\,.]+/g;
+    const tagRegex = /(?:^|\s)(#[^\s~!@#$%^&*()+={}|:;"'<>?`[\]\\,.]+)/g;
 	const matches: RegExpMatchArray[] = [...markdown.matchAll(tagRegex)];
 	if (matches.length > 0) {
         const tags: TagCache[] = [];
 		matches.forEach((match: RegExpMatchArray) => {
-			const col = match.index ? match.index : 0;
+			const tagText = match[1];
+			const leadingOffset = match[0].length - tagText.length;
+			const col = (match.index ?? 0) + leadingOffset;
 			const start: Loc = {
 				line: lineNumber,
 				col: col,
@@ -397,13 +391,13 @@ function parseTagsByLine(markdown: string, lineNumber: number, offset: number, o
 			};
             
             const cache: TagCache = {
-                tag: match[0],
+                tag: tagText,
                 position: {
                     start: start,
                     end: {
                         line: start.line,
-                        col: start.col + match[0].length,
-                        offset: start.offset + match[0].length,
+                        col: start.col + tagText.length,
+                        offset: start.offset + tagText.length,
                     },
                 },
             };

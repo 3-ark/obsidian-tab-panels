@@ -1,4 +1,4 @@
-import { EditorPosition, MarkdownPostProcessorContext, MarkdownRenderer } from "obsidian";
+import { Component, EditorPosition, MarkdownPostProcessorContext, MarkdownRenderChild, MarkdownRenderer } from "obsidian";
 import TabPanelsPlugin from "./main";
 import { headingRegex, inlineFootnoteRegex } from "./utility/constants";
 
@@ -23,6 +23,9 @@ export class TabPanelsBuilder {
         if (this.plugin.settings.highlightSelectedTabName) {
             container.classList.add("highlight-selected-tab-name");
         }
+
+        const renderChild = new MarkdownRenderChild(container);
+        ctx.addChild(renderChild);
 
         const tabScrollContainer = createDiv({ cls: "tab-scroll-container", parent: container });
         const tabsContainer = createEl("ul", { cls: "tab-container", parent: tabScrollContainer });
@@ -80,12 +83,12 @@ export class TabPanelsBuilder {
         // Just render the content without any tabs and return
         if (tabMatches.length === 0) {
             tabScrollContainer.classList.add("hide-container")
-            const content = this.renderMarkdown(contentContainer, "", markdown, ctx, 0, this.countNewLines(markdown) + 1);
+            const content = this.renderMarkdown(contentContainer, "", markdown, ctx, 0, this.countNewLines(markdown) + 1, renderChild);
             content.classList.add("selected");
 
             if (this.plugin.settings.showNoTabWarning) {
                 const warning = `> [!WARNING] No tabs created\n> To create tabs, use '${this.plugin.settings.tabMarkerSyntax} Tab Name'. \n>For more info: [GitHub README](https://github.com/GnoxNahte/obsidian-tab-panels)\n>To hide this popup: Settings > Hide no tab warning`;
-                MarkdownRenderer.render(this.plugin.app, warning, content, ctx.sourcePath, this.plugin);
+                await MarkdownRenderer.render(this.plugin.app, warning, content, ctx.sourcePath, renderChild);
             }
 
             await this.modifyRenderedContent(markdown, container, ctx);
@@ -140,7 +143,7 @@ export class TabPanelsBuilder {
                 ev.stopPropagation();
                 this.switchTab(currTabIndex, tabsContainer, contentContainer);
             })
-            MarkdownRenderer.render(this.plugin.app, tabText, tab, ctx.sourcePath, this.plugin);
+            void MarkdownRenderer.render(this.plugin.app, tabText, tab, ctx.sourcePath, renderChild);
 
             // === Create content ===
             const getMarkdown = (removeTab: boolean): string => {
@@ -201,7 +204,7 @@ export class TabPanelsBuilder {
 
             const lineCount = this.countNewLines(resultMarkdown) + 1;
 
-            const content = this.renderMarkdown(contentContainer, tabText, resultMarkdown, ctx, lineOffset, lineCount);
+            const content = this.renderMarkdown(contentContainer, tabText, resultMarkdown, ctx, lineOffset, lineCount, renderChild);
             
             if (cssClass)
                 content.addClasses(cssClass);
@@ -219,19 +222,19 @@ export class TabPanelsBuilder {
 
     // Separate this function as might need to add tab
     // Returns the content div that's used as the parent for everything
-    renderMarkdown(parent: HTMLElement, tabName: string, markdown: string, ctx: MarkdownPostProcessorContext, markdownLineStart: number, lineCount: number): HTMLElement {
+    renderMarkdown(parent: HTMLElement, tabName: string, markdown: string, ctx: MarkdownPostProcessorContext, markdownLineStart: number, lineCount: number, component: Component): HTMLElement {
         const content = createDiv({ parent: parent });
         const container = parent.parentElement as HTMLElement; // The div which is the code-block given by Obsidian
 
         // Tab for pdf
         if (tabName) {
             const pdfTabHeader = createDiv({ parent: content, cls: "pdf-tab-header tab selected"});
-            MarkdownRenderer.render(this.plugin.app, tabName, pdfTabHeader, ctx.sourcePath, this.plugin);
+            void MarkdownRenderer.render(this.plugin.app, tabName, pdfTabHeader, ctx.sourcePath, component);
         }
 
         // Actual content
         const renderedContent = createDiv({ parent: content, cls: "rendered-content" });
-        MarkdownRenderer.render(this.plugin.app, markdown, renderedContent, ctx.sourcePath, this.plugin);
+        void MarkdownRenderer.render(this.plugin.app, markdown, renderedContent, ctx.sourcePath, component);
 
         if (!this.plugin.settings.enableEditableTabs || 
             container.parentElement?.closest(".tab-panel-container") != null || // Is nested?
@@ -371,7 +374,7 @@ export class TabPanelsBuilder {
         // Set the scroll pos
         function SetScrollPos() {
             // Need a timeout as sometimes it hasn't been fully loaded yet
-            setTimeout(() => {
+            window.setTimeout(() => {
                 if (tabsContainer.parentElement === null)
                     return;
 
@@ -399,7 +402,7 @@ export class TabPanelsBuilder {
             return;
 
         this.modifyInlineFootnotesPos(markdown, markdownBeforeCodeblock, container);
-        this.updateOutline(markdown, markdownBeforeCodeblock, container);
+        void this.updateOutline(markdown, markdownBeforeCodeblock, container);
     }
 
     // Get markdown before the code block
@@ -409,7 +412,6 @@ export class TabPanelsBuilder {
 
         // Might happen for nested tab panels
         if (!sectionInfo) {
-            console.log("Tab Panels: Section info returning null");
             return null;
         }
 
@@ -468,7 +470,7 @@ export class TabPanelsBuilder {
 
         // Not sure why sometimes Outline isn't fully loaded by the time this running. 
         // Maybe it's processing metadata cache? But it works sometimes, usually when there is only 1 tab panel (regardless of length)
-        await new Promise(r => setTimeout(r, 200));
+        await new Promise(r => window.setTimeout(r, 200));
 
         const outline = this.plugin.app.workspace.getLeavesOfType("outline")[0];
     
@@ -500,7 +502,7 @@ export class TabPanelsBuilder {
 				ev.preventDefault();
 				const headingInPlugin = allHeadingsInPlugin[index];
 				headingInPlugin.classList.add("is-flashing")
-                setTimeout(() => {
+                window.setTimeout(() => {
                     headingInPlugin.classList.remove("is-flashing")
                 }, 3000);
                 
