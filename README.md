@@ -21,6 +21,8 @@ Right - The markdown used to render it (Source mode)
 [Markdown used in the video](/readme-assets/preview-markdown.md?plain=1). <br>
 Try copying it to view how it looks like in your vault!
 
+The tab panel has a borderless layout: the tabs use an underline to show the selected tab, and the content area blends with the note background.
+
 ### Syntax 
 ````
 ```tabs
