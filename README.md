@@ -6,6 +6,8 @@
 [![Obsidian Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tab-panels%22%5D.downloads&logo=obsidian&logoColor=a88bfa&label=downloads&color=a88bfa)](https://obsidian.md/plugins?id=tab-panels)
 
 # obsidian-tab-panels
+This fork of the [original Obsidian tab panels plugin](https://github.com/GnoxNahte/obsidian-tab-panels) has a borderless layout: the tabs use an underline to show the selected tab, and the content area blends with the note background.
+
 [Obsidian](https://obsidian.md/) plugin to easily create tab panels to organize content into sections.
 
 Install link: https://obsidian.md/plugins?id=tab-panels
@@ -20,8 +22,6 @@ Right - The markdown used to render it (Source mode)
 
 [Markdown used in the video](/readme-assets/preview-markdown.md?plain=1). <br>
 Try copying it to view how it looks like in your vault!
-
-The tab panel has a borderless layout: the tabs use an underline to show the selected tab, and the content area blends with the note background.
 
 ### Syntax 
 ````
